@@ -1,6 +1,8 @@
+import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { supabase as staticClient } from "@/lib/supabase";
 import { USE_LOCAL_MEDIA_CACHE } from "@/lib/media";
+import { fetchStorageJsonUncached, invalidateMetaTag } from "@/lib/meta-cache";
 import fs from "fs/promises";
 import path from "path";
 
@@ -66,6 +68,12 @@ export const DEFAULT_DEPARTMENTS = [
 
 const DEPARTMENTS_META_FILE = path.join(process.cwd(), "src", "data", "departments_meta.json");
 const DEPARTMENTS_STORAGE_PATH = "meta/departments_meta.json";
+const DEPARTMENTS_CACHE_TAG = "meta-departments";
+
+type DeptMetaRecord = Record<string, { sort_order?: number; description?: string }>;
+let memoryMetaCache: DeptMetaRecord | null = null;
+let lastMetaFetchTime = 0;
+const META_CACHE_TTL_MS = 300_000;
 
 async function getClient() {
   try {
@@ -75,8 +83,7 @@ async function getClient() {
   }
 }
 
-async function readMetaFallback(): Promise<Record<string, { sort_order?: number; description?: string }>> {
-  // 0. High-performance zero-egress local cache for public launch
+async function readUncachedMetaFallback(): Promise<DeptMetaRecord> {
   if (USE_LOCAL_MEDIA_CACHE) {
     try {
       const localMetaPath = path.join(process.cwd(), "public", "media", "meta", "departments_meta.json");
@@ -88,38 +95,11 @@ async function readMetaFallback(): Promise<Record<string, { sort_order?: number;
     }
   }
 
-  // 1. Direct cache-busted fetch to bypass Cloudflare CDN cache
-  try {
-    const { data: pubData } = staticClient.storage.from("trb-media").getPublicUrl(DEPARTMENTS_STORAGE_PATH);
-    if (pubData?.publicUrl) {
-      const res = await fetch(`${pubData.publicUrl}?t=${Date.now()}`, {
-        cache: "no-store",
-        headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" },
-      });
-      if (res.ok) {
-        const text = await res.text();
-        const parsed = JSON.parse(text);
-        if (parsed && typeof parsed === "object") return parsed;
-      }
-    }
-  } catch {}
-
-  // 2. Storage download fallback
-  try {
-    const client = await getClient();
-    const { data, error } = await client.storage
-      .from("trb-media")
-      .download(DEPARTMENTS_STORAGE_PATH);
-    if (!error && data) {
-      const text = await data.text();
-      const parsed = JSON.parse(text);
-      if (parsed && typeof parsed === "object") return parsed;
-    }
-  } catch {
-    // fall back to local file
+  const remoteParsed = await fetchStorageJsonUncached<DeptMetaRecord>(DEPARTMENTS_STORAGE_PATH);
+  if (remoteParsed && typeof remoteParsed === "object") {
+    return remoteParsed;
   }
 
-  // 3. Local file fallback
   try {
     const raw = await fs.readFile(DEPARTMENTS_META_FILE, "utf-8");
     return JSON.parse(raw) || {};
@@ -128,7 +108,27 @@ async function readMetaFallback(): Promise<Record<string, { sort_order?: number;
   }
 }
 
-async function writeMetaFallback(meta: Record<string, { sort_order?: number; description?: string }>) {
+const getCachedStorageDeptMeta = unstable_cache(
+  async () => readUncachedMetaFallback(),
+  ["trb-departments-meta-v1"],
+  { revalidate: 3600, tags: [DEPARTMENTS_CACHE_TAG] }
+);
+
+async function readMetaFallback(): Promise<DeptMetaRecord> {
+  const now = Date.now();
+  if (memoryMetaCache && now - lastMetaFetchTime < META_CACHE_TTL_MS) {
+    return { ...memoryMetaCache };
+  }
+
+  const result = await getCachedStorageDeptMeta();
+  memoryMetaCache = result;
+  lastMetaFetchTime = now;
+  return { ...result };
+}
+
+async function writeMetaFallback(meta: DeptMetaRecord) {
+  memoryMetaCache = { ...meta };
+  lastMetaFetchTime = Date.now();
   const jsonStr = JSON.stringify(meta, null, 2);
 
   const clients = [staticClient];
@@ -156,6 +156,8 @@ async function writeMetaFallback(meta: Record<string, { sort_order?: number; des
   } catch {
     // Read-only filesystem in serverless environments, safe to ignore
   }
+
+  invalidateMetaTag(DEPARTMENTS_CACHE_TAG);
 }
 
 function isColumnMissingError(error: unknown): boolean {
@@ -262,7 +264,7 @@ export async function saveDepartment(
   if (!cleanName) return getDepartments();
 
   // Save to meta fallback
-  const metaFallback = await readMetaFallback();
+  const metaFallback = await readUncachedMetaFallback();
   const existing = metaFallback[cleanName] || DEFAULT_DEPARTMENT_DETAILS[cleanName];
 
   const finalSortOrder = (typeof sortOrder === "number" && !isNaN(sortOrder) && sortOrder > 0)
@@ -317,7 +319,7 @@ export async function updateDepartmentDetails(
   if (!cleanName) return;
 
   // Always update meta fallback for immediate durability
-  const metaFallback = await readMetaFallback();
+  const metaFallback = await readUncachedMetaFallback();
   metaFallback[cleanName] = {
     sort_order: sortOrder,
     description: description.trim(),
@@ -350,7 +352,7 @@ export async function removeDepartment(name: string): Promise<string[]> {
   const cleanName = name.trim().toUpperCase();
   if (!cleanName) return getDepartments();
 
-  const metaFallback = await readMetaFallback();
+  const metaFallback = await readUncachedMetaFallback();
   delete metaFallback[cleanName];
   await writeMetaFallback(metaFallback);
 

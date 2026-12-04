@@ -1,16 +1,19 @@
+import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { supabase as staticClient } from "@/lib/supabase";
 import { USE_LOCAL_MEDIA_CACHE } from "@/lib/media";
+import { fetchStorageJsonUncached, invalidateMetaTag } from "@/lib/meta-cache";
 import fs from "fs/promises";
 import path from "path";
 
 const MEMBERS_META_FILE = path.join(process.cwd(), "src", "data", "team_members_meta.json");
 const STORAGE_BUCKET = "trb-media";
 const STORAGE_PATH = "meta/team_members_positions.json";
+const POSITIONS_CACHE_TAG = "meta-team-positions";
 
 let memoryCache: Record<string, string> | null = null;
 let lastFetchTime = 0;
-const CACHE_TTL_MS = 1000;
+const CACHE_TTL_MS = 300_000; // 5 minutes in-memory TTL alongside 1-hour Next.js Data Cache
 
 async function getClient() {
   try {
@@ -35,87 +38,54 @@ export function isColumnMissingError(error: unknown): boolean {
   );
 }
 
-export async function getMemberPositions(): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (memoryCache && now - lastFetchTime < CACHE_TTL_MS) {
-    return { ...memoryCache };
-  }
-
-  // 0. High-performance zero-egress local cache for public launch
+async function readUncachedMemberPositions(): Promise<Record<string, string>> {
   if (USE_LOCAL_MEDIA_CACHE) {
     try {
       const localMetaPath = path.join(process.cwd(), "public", "media", "meta", "team_members_positions.json");
       const raw = await fs.readFile(localMetaPath, "utf-8");
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        memoryCache = parsed;
-        lastFetchTime = now;
-        return { ...parsed };
+        return parsed;
       }
     } catch {
       // Fall through to remote if local read fails
     }
   }
 
-  // 1. Direct cache-busted fetch to bypass Cloudflare CDN cache (max-age 3600 override)
-  try {
-    const { data: pubData } = staticClient.storage.from(STORAGE_BUCKET).getPublicUrl(STORAGE_PATH);
-    if (pubData?.publicUrl) {
-      const res = await fetch(`${pubData.publicUrl}?t=${now}`, {
-        cache: "no-store",
-        headers: {
-          "Cache-Control": "no-cache, no-store, must-revalidate",
-          Pragma: "no-cache",
-        },
-      });
-      if (res.ok) {
-        const text = await res.text();
-        const parsed = JSON.parse(text);
-        if (parsed && typeof parsed === "object") {
-          memoryCache = parsed;
-          lastFetchTime = now;
-          return { ...parsed };
-        }
-      }
-    }
-  } catch {
-    // fall through to storage download
+  const remoteParsed = await fetchStorageJsonUncached<Record<string, string>>(STORAGE_PATH);
+  if (remoteParsed && typeof remoteParsed === "object") {
+    return remoteParsed;
   }
 
-  // 2. Try Supabase Storage download SDK
-  try {
-    const client = await getClient();
-    const { data, error } = await client.storage
-      .from(STORAGE_BUCKET)
-      .download(STORAGE_PATH);
-
-    if (!error && data) {
-      const text = await data.text();
-      const parsed = JSON.parse(text);
-      if (parsed && typeof parsed === "object") {
-        memoryCache = parsed;
-        lastFetchTime = now;
-        return { ...parsed };
-      }
-    }
-  } catch {
-    // fall through to local fallback
-  }
-
-  // 3. Local JSON fallback
   try {
     const raw = await fs.readFile(MEMBERS_META_FILE, "utf-8");
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object") {
-      memoryCache = parsed;
-      lastFetchTime = now;
-      return { ...parsed };
+      return parsed;
     }
   } catch {
     // empty fallback
   }
 
-  return memoryCache || {};
+  return {};
+}
+
+const getCachedStorageMemberPositions = unstable_cache(
+  async () => readUncachedMemberPositions(),
+  ["trb-team-members-positions-v1"],
+  { revalidate: 3600, tags: [POSITIONS_CACHE_TAG] }
+);
+
+export async function getMemberPositions(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (memoryCache && now - lastFetchTime < CACHE_TTL_MS) {
+    return { ...memoryCache };
+  }
+
+  const result = await getCachedStorageMemberPositions();
+  memoryCache = result;
+  lastFetchTime = now;
+  return { ...result };
 }
 
 export async function getMemberPosition(memberId: string): Promise<string> {
@@ -126,7 +96,7 @@ export async function getMemberPosition(memberId: string): Promise<string> {
 
 export async function saveMemberPosition(memberId: string, position: string): Promise<void> {
   if (!memberId) return;
-  const all = await getMemberPositions();
+  const all = await readUncachedMemberPositions();
   const cleanPos = (position || "").trim();
 
   if (cleanPos) {
@@ -174,11 +144,13 @@ export async function saveMemberPosition(memberId: string, position: string): Pr
   } catch {
     // Read-only filesystem in serverless environments, safe to ignore
   }
+
+  invalidateMetaTag(POSITIONS_CACHE_TAG);
 }
 
 export async function deleteMemberPosition(memberId: string): Promise<void> {
   if (!memberId) return;
-  const all = await getMemberPositions();
+  const all = await readUncachedMemberPositions();
   if (memberId in all) {
     delete all[memberId];
     memoryCache = { ...all };
@@ -210,5 +182,7 @@ export async function deleteMemberPosition(memberId: string): Promise<void> {
     } catch {
       // Safe to ignore on read-only serverless filesystems
     }
+
+    invalidateMetaTag(POSITIONS_CACHE_TAG);
   }
 }
