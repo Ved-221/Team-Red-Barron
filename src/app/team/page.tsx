@@ -79,9 +79,11 @@ export default async function TeamPage() {
         .filter((m) => m.team_year_id === y.id)
         .map((m) => {
           let photoUrl = toLocalMediaUrl(m.image_url);
-          // If Nimisha Pandey, link her newly provided photo
+          // If Nimisha Pandey has no image_url saved in DB yet, link her uploaded Supabase Storage photo
           if (m.name.toLowerCase().includes("nimisha") && (!photoUrl || photoUrl === "/team_person.webp")) {
-            photoUrl = "/media/team/nimisha_pandey_v2.webp";
+            photoUrl = toLocalMediaUrl(
+              "https://axzwucvnrjtenvvrxfew.supabase.co/storage/v1/object/public/trb-media/team/nimisha_pandey_v2.webp"
+            );
           }
           return {
             id: m.id,
@@ -96,19 +98,25 @@ export default async function TeamPage() {
           };
         });
 
-      // Ensure Faculty Advisor Dr. Ummid Shaikh is included at the top above Directors
+      // Ensure Faculty Advisor Dr. Ummid Shaikh is included at the top above Directors unless already managed in DB
       const hasFaculty = yearMembers.some(
-        (m) => m.name.toLowerCase().includes("ummid") || m.name.toLowerCase().includes("shaikh")
+        (m) =>
+          m.department.trim().toUpperCase().includes("FACULTY") ||
+          m.name.toLowerCase().includes("ummid") ||
+          m.name.toLowerCase().includes("shaikh")
       );
       if (!hasFaculty) {
+        const facultyPhoto = toLocalMediaUrl(
+          "https://axzwucvnrjtenvvrxfew.supabase.co/storage/v1/object/public/trb-media/team/dr_ummid_shaikh_v2.webp"
+        );
         yearMembers.unshift({
           id: "faculty-advisor-dr-ummid-shaikh",
           name: "Dr. Ummid Shaikh",
           department: "FACULTY ADVISOR",
           position: "Faculty Advisor",
           linkedin_url: "https://www.linkedin.com/in/dr-ummid-shaikh-55886467/",
-          image_url: "/media/team/dr_ummid_shaikh_v2.webp",
-          photo_url: "/media/team/dr_ummid_shaikh_v2.webp",
+          image_url: facultyPhoto,
+          photo_url: facultyPhoto,
           team_year_id: y.id,
           sort_order: 0,
         });

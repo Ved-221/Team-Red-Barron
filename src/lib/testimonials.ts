@@ -1,6 +1,8 @@
+import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { supabase as staticClient } from "@/lib/supabase";
 import { USE_LOCAL_MEDIA_CACHE } from "@/lib/media";
+import { fetchStorageJsonUncached, invalidateMetaTag } from "@/lib/meta-cache";
 import fs from "fs/promises";
 import path from "path";
 
@@ -16,10 +18,11 @@ export interface SponsorTestimonial {
 
 const TESTIMONIALS_FILE = path.join(process.cwd(), "src", "data", "testimonials.json");
 const TESTIMONIALS_STORAGE_PATH = "meta/testimonials.json";
+const TESTIMONIALS_CACHE_TAG = "meta-testimonials";
 
 let memoryCache: SponsorTestimonial[] | null = null;
 let lastFetchTime = 0;
-const CACHE_TTL_MS = 1000;
+const CACHE_TTL_MS = 300_000; // 5 minutes in-memory TTL alongside 1-hour Next.js Data Cache
 
 async function getClient() {
   try {
@@ -29,90 +32,54 @@ async function getClient() {
   }
 }
 
-export async function getTestimonials(): Promise<SponsorTestimonial[]> {
-  const now = Date.now();
-  if (memoryCache && now - lastFetchTime < CACHE_TTL_MS) {
-    return [...memoryCache];
-  }
-
-  // 0. High-performance zero-egress local cache for public launch
+async function readUncachedTestimonials(): Promise<SponsorTestimonial[]> {
   if (USE_LOCAL_MEDIA_CACHE) {
     try {
       const localMetaPath = path.join(process.cwd(), "public", "media", "meta", "testimonials.json");
       const raw = await fs.readFile(localMetaPath, "utf-8");
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-        memoryCache = sorted;
-        lastFetchTime = now;
-        return sorted;
+        return parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
       }
     } catch {
       // Fall through to remote if local read fails
     }
   }
 
-  // 1. Direct cache-busted fetch to bypass Cloudflare CDN cache
-  try {
-    const { data: pubData } = staticClient.storage.from("trb-media").getPublicUrl(TESTIMONIALS_STORAGE_PATH);
-    if (pubData?.publicUrl) {
-      const res = await fetch(`${pubData.publicUrl}?t=${now}`, {
-        cache: "no-store",
-        headers: {
-          "Cache-Control": "no-cache, no-store, must-revalidate",
-          Pragma: "no-cache",
-        },
-      });
-      if (res.ok) {
-        const text = await res.text();
-        const parsed = JSON.parse(text);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-          memoryCache = sorted;
-          lastFetchTime = now;
-          return sorted;
-        }
-      }
-    }
-  } catch {
-    // fall back to storage download
+  const remoteParsed = await fetchStorageJsonUncached<SponsorTestimonial[]>(TESTIMONIALS_STORAGE_PATH);
+  if (Array.isArray(remoteParsed) && remoteParsed.length > 0) {
+    return remoteParsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   }
 
-  // 2. Supabase Storage download SDK fallback
-  try {
-    const client = await getClient();
-    const { data, error } = await client.storage
-      .from("trb-media")
-      .download(TESTIMONIALS_STORAGE_PATH);
-    if (!error && data) {
-      const text = await data.text();
-      const parsed = JSON.parse(text);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-        memoryCache = sorted;
-        lastFetchTime = now;
-        return sorted;
-      }
-    }
-  } catch {
-    // fall back to local file
-  }
-
-  // 3. Local file fallback
   try {
     const raw = await fs.readFile(TESTIMONIALS_FILE, "utf-8");
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-      memoryCache = sorted;
-      lastFetchTime = now;
-      return sorted;
+      return parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
   } catch {
     // fallback
   }
 
   return [];
+}
+
+const getCachedStorageTestimonials = unstable_cache(
+  async () => readUncachedTestimonials(),
+  ["trb-testimonials-storage-v1"],
+  { revalidate: 3600, tags: [TESTIMONIALS_CACHE_TAG] }
+);
+
+export async function getTestimonials(): Promise<SponsorTestimonial[]> {
+  const now = Date.now();
+  if (memoryCache && now - lastFetchTime < CACHE_TTL_MS) {
+    return [...memoryCache];
+  }
+
+  const result = await getCachedStorageTestimonials();
+  memoryCache = result;
+  lastFetchTime = now;
+  return [...result];
 }
 
 async function writeTestimonials(items: SponsorTestimonial[]): Promise<void> {
@@ -146,10 +113,12 @@ async function writeTestimonials(items: SponsorTestimonial[]): Promise<void> {
     // Read-only filesystem in serverless (e.g. Vercel Lambda) is expected
     console.warn("Could not write testimonials.json locally (serverless read-only filesystem):", err);
   }
+
+  invalidateMetaTag(TESTIMONIALS_CACHE_TAG);
 }
 
 export async function saveTestimonial(data: Omit<SponsorTestimonial, "id"> & { id?: string }): Promise<SponsorTestimonial[]> {
-  const current = await getTestimonials();
+  const current = await readUncachedTestimonials();
   const id = data.id || `testimonial-${Date.now()}`;
   
   const existingIdx = current.findIndex(t => t.id === id);
@@ -175,7 +144,7 @@ export async function saveTestimonial(data: Omit<SponsorTestimonial, "id"> & { i
 }
 
 export async function removeTestimonial(id: string): Promise<SponsorTestimonial[]> {
-  const current = await getTestimonials();
+  const current = await readUncachedTestimonials();
   const filtered = current.filter(t => t.id !== id);
   await writeTestimonials(filtered);
   return filtered;

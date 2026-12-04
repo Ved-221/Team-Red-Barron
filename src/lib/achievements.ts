@@ -1,6 +1,8 @@
+import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { supabase as staticClient } from "@/lib/supabase";
 import { USE_LOCAL_MEDIA_CACHE } from "@/lib/media";
+import { fetchStorageJsonUncached, invalidateMetaTag } from "@/lib/meta-cache";
 import fs from "fs/promises";
 import path from "path";
 import { AchievementStat, DEFAULT_ACHIEVEMENTS } from "./achievements-types";
@@ -10,10 +12,11 @@ export { DEFAULT_ACHIEVEMENTS };
 
 const ACHIEVEMENTS_FILE = path.join(process.cwd(), "src", "data", "achievements.json");
 const ACHIEVEMENTS_STORAGE_PATH = "meta/achievements.json";
+const ACHIEVEMENTS_CACHE_TAG = "meta-achievements";
 
 let memoryCache: AchievementStat[] | null = null;
 let lastFetchTime = 0;
-const CACHE_TTL_MS = 1000;
+const CACHE_TTL_MS = 300_000; // 5 minutes in-memory TTL alongside 1-hour Next.js Data Cache
 
 async function getClient() {
   try {
@@ -37,92 +40,54 @@ function isTableMissingError(error: unknown): boolean {
   );
 }
 
-async function readJsonFallback(): Promise<AchievementStat[]> {
-  const now = Date.now();
-  if (memoryCache && now - lastFetchTime < CACHE_TTL_MS) {
-    return [...memoryCache];
-  }
-
-  // 0. High-performance zero-egress local cache for public launch
+async function readUncachedAchievements(): Promise<AchievementStat[]> {
   if (USE_LOCAL_MEDIA_CACHE) {
     try {
       const localMetaPath = path.join(process.cwd(), "public", "media", "meta", "achievements.json");
       const raw = await fs.readFile(localMetaPath, "utf-8");
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-        memoryCache = sorted;
-        lastFetchTime = now;
-        return sorted;
+        return parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
       }
     } catch {
       // Fall through to remote if local read fails
     }
   }
 
-  // 1. Direct cache-busted fetch to bypass Cloudflare CDN cache
-  try {
-    const { data: pubData } = staticClient.storage.from("trb-media").getPublicUrl(ACHIEVEMENTS_STORAGE_PATH);
-    if (pubData?.publicUrl) {
-      const res = await fetch(`${pubData.publicUrl}?t=${now}`, {
-        cache: "no-store",
-        headers: {
-          "Cache-Control": "no-cache, no-store, must-revalidate",
-          Pragma: "no-cache",
-        },
-      });
-      if (res.ok) {
-        const text = await res.text();
-        const parsed = JSON.parse(text);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-          memoryCache = sorted;
-          lastFetchTime = now;
-          return sorted;
-        }
-      }
-    }
-  } catch {
-    // fall back to storage download
+  const remoteParsed = await fetchStorageJsonUncached<AchievementStat[]>(ACHIEVEMENTS_STORAGE_PATH);
+  if (Array.isArray(remoteParsed) && remoteParsed.length > 0) {
+    return remoteParsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   }
 
-  // 2. Supabase Storage download SDK fallback
-  try {
-    const client = await getClient();
-    const { data, error } = await client.storage
-      .from("trb-media")
-      .download(ACHIEVEMENTS_STORAGE_PATH);
-    if (!error && data) {
-      const text = await data.text();
-      const parsed = JSON.parse(text);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-        memoryCache = sorted;
-        lastFetchTime = now;
-        return sorted;
-      }
-    }
-  } catch {
-    // fall back to file
-  }
-
-  // 3. Local file fallback
   try {
     const raw = await fs.readFile(ACHIEVEMENTS_FILE, "utf-8");
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      const sorted = parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-      memoryCache = sorted;
-      lastFetchTime = now;
-      return sorted;
+      return parsed.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     }
   } catch {
     // If not found, use default
   }
 
-  memoryCache = DEFAULT_ACHIEVEMENTS;
-  lastFetchTime = now;
   return DEFAULT_ACHIEVEMENTS;
+}
+
+const getCachedStorageAchievements = unstable_cache(
+  async () => readUncachedAchievements(),
+  ["trb-achievements-storage-v1"],
+  { revalidate: 3600, tags: [ACHIEVEMENTS_CACHE_TAG] }
+);
+
+async function readJsonFallback(): Promise<AchievementStat[]> {
+  const now = Date.now();
+  if (memoryCache && now - lastFetchTime < CACHE_TTL_MS) {
+    return [...memoryCache];
+  }
+
+  const result = await getCachedStorageAchievements();
+  memoryCache = result;
+  lastFetchTime = now;
+  return [...result];
 }
 
 async function writeJsonFallback(items: AchievementStat[]): Promise<void> {
@@ -155,6 +120,8 @@ async function writeJsonFallback(items: AchievementStat[]): Promise<void> {
   } catch (err) {
     console.warn("Could not write achievements.json fallback:", err);
   }
+
+  invalidateMetaTag(ACHIEVEMENTS_CACHE_TAG);
 }
 
 export async function getAchievements(): Promise<AchievementStat[]> {
@@ -191,7 +158,7 @@ export async function saveAchievement(data: {
   detail?: string;
   sort_order?: number;
 }): Promise<AchievementStat[]> {
-  const current = await readJsonFallback();
+  const current = await readUncachedAchievements();
   const id = data.id || `stat-${Date.now()}`;
   const sort_order = Number.isFinite(data.sort_order) ? Number(data.sort_order) : current.length + 1;
 
@@ -245,7 +212,7 @@ export async function saveAchievement(data: {
 }
 
 export async function deleteAchievement(id: string): Promise<AchievementStat[]> {
-  const current = await readJsonFallback();
+  const current = await readUncachedAchievements();
   const filtered = current.filter((item) => item.id !== id);
   await writeJsonFallback(filtered);
 

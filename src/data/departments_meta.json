@@ -1,31 +1,34 @@
 {
-  "TRANSMISSION": {
-    "sort_order": 1,
-    "description": "Designing and optimizing the power delivery system to ensure maximum efficiency and performance on the track."
+  "FACULTY ADVISOR": {
+    "sort_order": 0,
+    "description": "Academic mentorship and institutional leadership guiding technical research, safety standards, and collegiate compliance."
   },
-  "ACCUMULATOR": {
-    "sort_order": 2,
-    "description": "Developing safe, high-capacity, and high-discharge energy storage systems for our electric powertrain."
+  "DIRECTORS": {
+    "sort_order": 1,
+    "description": "Driving team operations, strategic planning, finance, and communication beyond engineering."
   },
   "ELECTRIC POWERTRAIN": {
-    "sort_order": 3,
-    "description": "Engineering the high-voltage electrical systems and motor controllers that provide our vehicle's immense torque."
+    "sort_order": 2,
+    "description": "Integrating and optimizing high-voltage electrical systems, battery management, and motor control to deliver reliable and efficient electric propulsion under extreme racing conditions."
   },
-  "ROLLCAGE": {
-    "sort_order": 4,
-    "description": "Constructing the structural backbone of the race car, ensuring driver safety and maximizing torsional rigidity."
+  "ACCUMULATOR": {
+    "sort_order": 3,
+    "description": "Designing and building custom battery packs based on vehicle power requirements and competition regulations, with a focus on thermal management and safety."
   },
   "VEHICLE DYNAMICS": {
+    "sort_order": 4,
+    "description": "Optimizing suspension, steering, and vehicle handling to deliver superior stability, traction, and driver control across challenging off-road terrain."
+  },
+  "ROLLCAGE": {
     "sort_order": 5,
-    "description": "Fine-tuning suspension, steering, and aerodynamics to give our drivers complete control in every corner."
+    "description": "Constructing the structural backbone of the vehicle , ensuring driver safety and maximizing torsional rigidity."
   },
   "MECHANICAL POWERTRAIN": {
     "sort_order": 6,
-    "description": "Maximizing the efficiency and reliability of internal combustion components for extreme racing conditions."
+    "description": "Engineering robust mechanical drivetrain and transmission systems to maximize torque delivery, efficiency, and reliability across challenging off-road terrain."
   },
-  "MANAGEMENT": {
+  "NON - TECH EXECUTIVES": {
     "sort_order": 7,
-    "description": "Operations, corporate outreach, media, logistics, and organizational excellence driving Team Red Baron."
+    "description": "Specialized engineering and operational domain for NON - TECH EXECUTIVES."
   }
 }
-
