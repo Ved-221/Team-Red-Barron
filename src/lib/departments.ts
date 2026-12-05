@@ -110,7 +110,7 @@ async function readUncachedMetaFallback(): Promise<DeptMetaRecord> {
 
 const getCachedStorageDeptMeta = unstable_cache(
   async () => readUncachedMetaFallback(),
-  ["trb-departments-meta-v1"],
+  ["trb-departments-meta-v2"],
   { revalidate: 3600, tags: [DEPARTMENTS_CACHE_TAG] }
 );
 
