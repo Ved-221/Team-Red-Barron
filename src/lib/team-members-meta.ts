@@ -72,7 +72,7 @@ async function readUncachedMemberPositions(): Promise<Record<string, string>> {
 
 const getCachedStorageMemberPositions = unstable_cache(
   async () => readUncachedMemberPositions(),
-  ["trb-team-members-positions-v1"],
+  ["trb-team-members-positions-v2"],
   { revalidate: 3600, tags: [POSITIONS_CACHE_TAG] }
 );
 
