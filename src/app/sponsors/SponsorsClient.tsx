@@ -217,9 +217,6 @@ export default function SponsorsClient({
                     {tier.tier_name}
                   </h3>
                 </div>
-                <span className="font-mono-tech text-xs max-md:text-[10px] text-[#ae8882] bg-white/5 border border-white/10 px-3 py-1 rounded-full uppercase">
-                  {tier.sponsors.length} PARTNERS
-                </span>
               </div>
 
               <div className={`grid w-full gap-6 max-md:gap-3 ${
