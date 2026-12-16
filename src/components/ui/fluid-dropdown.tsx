@@ -1,5 +1,6 @@
 "use client";
 
+import { getSupabaseConfig } from "@/lib/supabase/config";
 import * as React from "react";
 import { useState, useRef, useEffect, Suspense } from "react";
 import { motion, AnimatePresence, MotionConfig } from "motion/react";
@@ -72,8 +73,7 @@ function FluidDropdownInner({ onItemSelect, className = "", teamYears: propTeamY
     async function fetchYears() {
       const { createClient } = await import("@supabase/supabase-js");
       const supabase = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL || "https://your-project-ref.supabase.co",
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "your-publishable-key"
+        ...getSupabaseConfig()
       );
       const { data } = await supabase
         .from("team_years")

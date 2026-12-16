@@ -1,3 +1,4 @@
+import { supabaseMediaUrl, supabaseUrl } from "@/lib/supabase/config";
 /**
  * Media URL Resolver for Team Red Baron Website.
  *
@@ -10,7 +11,7 @@
 export const USE_LOCAL_MEDIA_CACHE = true;
 
 const SUPABASE_STORAGE_PREFIX =
-  "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/";
+  supabaseUrl ? supabaseMediaUrl("") : "";
 
 function safeDecode(val: string): string {
   try {
@@ -34,7 +35,7 @@ export function toLocalMediaUrl(url: string | null | undefined): string {
   }
 
   // Full Supabase Storage public URL
-  if (url.includes(SUPABASE_STORAGE_PREFIX)) {
+  if (SUPABASE_STORAGE_PREFIX && url.includes(SUPABASE_STORAGE_PREFIX)) {
     let rawPath = safeDecode(url.split(SUPABASE_STORAGE_PREFIX)[1].split("?")[0]);
     // In gallery, assets were optimized to .webp in storage
     if (rawPath.startsWith("gallery/") && !rawPath.endsWith(".webp")) {

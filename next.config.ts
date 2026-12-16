@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseOrigin = supabaseUrl ? new URL(supabaseUrl) : undefined;
+
 const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
@@ -21,10 +24,13 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "lh3.googleusercontent.com",
       },
-      {
-        protocol: "https",
-        hostname: "your-project-ref.supabase.co",
-      },
+      ...(supabaseOrigin
+        ? [{
+            protocol: supabaseOrigin.protocol === "http:" ? "http" as const : "https" as const,
+            hostname: supabaseOrigin.hostname,
+            port: supabaseOrigin.port,
+          }]
+        : []),
     ],
   },
 };

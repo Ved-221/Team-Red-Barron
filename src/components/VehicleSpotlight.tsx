@@ -1,5 +1,6 @@
 "use client";
 
+import { supabaseMediaUrl } from "@/lib/supabase/config";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { SmartImage } from "@/components/SmartImage";
 import { Gauge, Zap, Timer, CheckCircle2 } from "lucide-react";
@@ -155,7 +156,7 @@ export function VehicleSpotlight({ vehicleData }: { vehicleData: VehicleSpotligh
               {/* Vehicle Card Image */}
               <div className="relative w-full h-full overflow-hidden">
                 <SmartImage
-                  src={vehicleData.image_url || "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/assets/images/albatros-xiii.png"}
+                  src={vehicleData.image_url || supabaseMediaUrl("assets/images/albatros-xiii.png")}
                   alt={vehicleData.vehicle_name || "Flagship Offroad Vehicle"}
                   fill
                   sizes="(max-width: 768px) 100vw, (max-width: 1024px) 100vw, 50vw"
