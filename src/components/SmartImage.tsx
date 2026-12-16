@@ -1,8 +1,9 @@
+import { supabaseUrl } from "@/lib/supabase/config";
 import Image, { type ImageProps, type StaticImageData } from "next/image";
 
 // Allowed hosts from next.config.ts remotePatterns
+const supabaseOrigin = supabaseUrl ? new URL(supabaseUrl).origin : undefined;
 const ALLOWED_REMOTE_HOSTS = new Set([
-  "your-project-ref.supabase.co",
   "images.unsplash.com",
   "lh3.googleusercontent.com",
 ]);
@@ -76,7 +77,7 @@ function shouldForceUnoptimized(src: string): boolean {
   if (src.startsWith("http://") || src.startsWith("https://")) {
     try {
       const url = new URL(src);
-      if (ALLOWED_REMOTE_HOSTS.has(url.hostname)) {
+      if (url.origin === supabaseOrigin || ALLOWED_REMOTE_HOSTS.has(url.hostname)) {
         return false;
       }
       // Untrusted or non-whitelisted domain -> unoptimized to avoid fatal error

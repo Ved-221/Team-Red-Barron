@@ -1,3 +1,4 @@
+import { supabaseUrl } from "@/lib/supabase/config";
 import type { Metadata } from "next";
 import { Sora, Inter, JetBrains_Mono } from "next/font/google";
 import { AgentationDevTools } from "@/components/AgentationDevTools";
@@ -53,7 +54,7 @@ export default function RootLayout({
       className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
     >
       <head>
-        <link rel="preconnect" href="https://your-project-ref.supabase.co" />
+        {supabaseUrl && <link rel="preconnect" href={supabaseUrl} />}
         <link
           rel="preload"
           href="/fonts/AbandoN.woff2"

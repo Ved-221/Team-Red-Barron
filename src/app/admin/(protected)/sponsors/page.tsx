@@ -1,3 +1,4 @@
+import { supabaseMediaUrl } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import {
   addSponsorTier,
@@ -76,7 +77,7 @@ export default async function AdminSponsorsPage(props: { searchParams: Promise<{
           <ImageUploadField
             name="hero_bg"
             label="Sponsors Hero Wallpaper"
-            defaultValue={siteSettings?.sponsors_bg_url || "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/hero/IMG_4588.png"}
+            defaultValue={siteSettings?.sponsors_bg_url || supabaseMediaUrl("hero/IMG_4588.png")}
           />
           <div>
             <button

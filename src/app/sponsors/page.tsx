@@ -1,3 +1,4 @@
+import { supabaseMediaUrl } from "@/lib/supabase/config";
 import { supabase } from "@/lib/supabase";
 import SponsorsClient from "./SponsorsClient";
 import { getTestimonials } from "@/lib/testimonials";
@@ -51,7 +52,7 @@ export default async function SponsorsPage() {
     <SponsorsClient
       sponsorTiers={cleanedTiers}
       testimonials={testimonials}
-      heroBgUrl={settingsRes.data?.sponsors_bg_url || "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/hero/IMG_4588.png"}
+      heroBgUrl={settingsRes.data?.sponsors_bg_url || supabaseMediaUrl("hero/IMG_4588.png")}
       chromeData={chromeData}
     />
   );

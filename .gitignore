@@ -52,3 +52,14 @@ photos:vids/
 *.glb
 *.mov
 *.zip
+
+# Private team records and production imports
+College ID.pdf
+Team_Red_Baron_Roster.xlsx
+/supabase/seeds/all_seed.sql
+/supabase/seeds/final_execute.sql
+/supabase/seeds/seed.sql
+/supabase/seeds/seed2.sql
+/supabase/seeds/seed_team.sql
+/supabase/seeds/temp_schema.sql
+/supabase/.temp/
