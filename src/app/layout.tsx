@@ -5,6 +5,7 @@ import { NavigationProgress } from "@/components/NavigationProgress";
 import { TRBLoadingScreen } from "@/components/TRBLoadingScreen";
 import { Toaster } from "react-hot-toast";
 import { Analytics } from "@vercel/analytics/react";
+import { supabaseUrl } from "@/lib/supabase/config";
 import "./globals.css";
 
 const sora = Sora({
@@ -98,7 +99,7 @@ export default function RootLayout({
       className={`${sora.variable} ${inter.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
     >
       <head>
-        <link rel="preconnect" href="https://your-project-ref.supabase.co" />
+        {supabaseUrl && <link rel="preconnect" href={supabaseUrl} />}
         <link
           rel="preload"
           href="/fonts/AbandoN.woff2"

@@ -1,4 +1,5 @@
 import { LOCAL_MEDIA_FILES } from "./local-media-manifest";
+import { supabaseUrl } from "./supabase/config";
 
 /**
  * Media URL Resolver for Team Red Baron Website.
@@ -14,8 +15,13 @@ import { LOCAL_MEDIA_FILES } from "./local-media-manifest";
  */
 export const USE_LOCAL_MEDIA_CACHE = false;
 
-const SUPABASE_STORAGE_PREFIX =
-  "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/";
+const supabaseStoragePrefix = supabaseUrl
+  ? `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/trb-media/`
+  : "";
+
+export function supabaseMediaUrl(path: string): string {
+  return supabaseStoragePrefix ? `${supabaseStoragePrefix}${path}` : `/media/${path}`;
+}
 
 function safeDecode(val: string): string {
   try {
@@ -59,8 +65,8 @@ export function toLocalMediaUrl(url: string | null | undefined): string {
     return url;
   }
 
-  if (url.includes(SUPABASE_STORAGE_PREFIX)) {
-    const rawPath = safeDecode(url.split(SUPABASE_STORAGE_PREFIX)[1].split("?")[0]);
+  if (supabaseStoragePrefix && url.includes(supabaseStoragePrefix)) {
+    const rawPath = safeDecode(url.split(supabaseStoragePrefix)[1].split("?")[0]);
     const localHit = resolveMirroredPath(rawPath);
     if (localHit) return localHit;
     return USE_LOCAL_MEDIA_CACHE ? `/media/${rawPath}` : url;

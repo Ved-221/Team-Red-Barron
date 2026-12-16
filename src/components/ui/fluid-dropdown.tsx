@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 
 function cn(...classes: (string | boolean | undefined)[]) {
   return classes.filter(Boolean).join(" ");
@@ -71,10 +72,7 @@ function FluidDropdownInner({ onItemSelect, className = "", teamYears: propTeamY
     }
     async function fetchYears() {
       const { createClient } = await import("@supabase/supabase-js");
-      const supabase = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL || "https://your-project-ref.supabase.co",
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "your-publishable-key"
-      );
+      const supabase = createClient(...getSupabaseConfig());
       const { data } = await supabase
         .from("team_years")
         .select("id, year_label")

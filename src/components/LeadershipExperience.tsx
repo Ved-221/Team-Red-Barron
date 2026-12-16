@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
+import { supabaseMediaUrl } from "@/lib/media";
 import Link from "next/link";
 import {
   ShieldCheck,
@@ -46,7 +47,7 @@ const LEADERS: Member[] = [
     experience: "3+ BAJA Seasons",
     tags: ["Leadership", "Strategy", "Driving"],
     icon: Trophy,
-    image: "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/team/leader1.jpg",
+    image: supabaseMediaUrl("team/leader1.jpg"),
     fallbackGradient: "from-[#de1615]/30 to-[#121414]",
   },
   {
@@ -61,7 +62,7 @@ const LEADERS: Member[] = [
     experience: "3 BAJA Seasons",
     tags: ["Drivetrain", "FEA", "Tuning"],
     icon: Zap,
-    image: "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/team/leader2.jpg",
+    image: supabaseMediaUrl("team/leader2.jpg"),
     fallbackGradient: "from-[#ff6534]/30 to-[#121414]",
   },
   {
@@ -76,7 +77,7 @@ const LEADERS: Member[] = [
     experience: "2 BAJA Seasons",
     tags: ["IoT Hub", "Sensors", "Telemetry"],
     icon: Cpu,
-    image: "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/team/leader3.jpg",
+    image: supabaseMediaUrl("team/leader3.jpg"),
     fallbackGradient: "from-[#de1615]/30 to-[#121414]",
   },
   {
@@ -91,7 +92,7 @@ const LEADERS: Member[] = [
     experience: "3 BAJA Seasons",
     tags: ["3D CAD", "Roll Cage", "Ergonomics"],
     icon: ShieldCheck,
-    image: "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/team/leader4.jpg",
+    image: supabaseMediaUrl("team/leader4.jpg"),
     fallbackGradient: "from-[#ff6534]/30 to-[#121414]",
   },
   {
@@ -106,7 +107,7 @@ const LEADERS: Member[] = [
     experience: "3 BAJA Seasons",
     tags: ["TIG Welding", "CNC Machining", "Assembly"],
     icon: Wrench,
-    image: "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/team/leader5.jpg",
+    image: supabaseMediaUrl("team/leader5.jpg"),
     fallbackGradient: "from-[#de1615]/30 to-[#121414]",
   },
 ];

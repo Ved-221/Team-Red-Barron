@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -7,8 +8,7 @@ export async function middleware(request: NextRequest) {
   });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://your-project-ref.supabase.co",
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "your-publishable-key",
+    ...getSupabaseConfig(),
     {
       cookies: {
         getAll() {

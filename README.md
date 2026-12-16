@@ -2,7 +2,16 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+Copy `.env.example` to `.env.local`. Set `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` using your development Supabase project.
+Apply the schema from `supabase/migrations/` to that project and use sample
+content during development.
+
+Set the same two variables in your hosting provider before building a deployment.
+The browser uses the publishable key. Keep database passwords, service-role keys,
+and SMTP credentials in private environment settings.
+
+Run the development server:
 
 ```bash
 npm run dev

@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 
 export interface StaggeredDropDownProps {
   onSelectSeason?: (year: string) => void;
@@ -33,10 +34,7 @@ function DropDownInner({ onSelectSeason, teamYears: propTeamYears }: StaggeredDr
     }
     async function fetchYears() {
       const { createClient } = await import("@supabase/supabase-js");
-      const supabase = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL || "https://your-project-ref.supabase.co",
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "your-publishable-key"
-      );
+      const supabase = createClient(...getSupabaseConfig());
       const { data } = await supabase
         .from("team_years")
         .select("id, year_label")

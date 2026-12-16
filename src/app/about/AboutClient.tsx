@@ -1,6 +1,7 @@
 "use client";
 
 import { SmartImage } from "@/components/SmartImage";
+import { supabaseMediaUrl } from "@/lib/media";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -153,7 +154,7 @@ export default function AboutClient({
               <div className="relative group rounded-3xl overflow-hidden glass-card border border-white/15 bg-[#12151b] p-2.5 aspect-[4/3] shadow-[0_10px_40px_rgba(222,22,21,0.25)] hover:border-[#de1615]/70 transition-all duration-500">
                 <div className="relative w-full h-full rounded-2xl overflow-hidden">
                   <SmartImage
-                    src={aboutData?.team_photo_url || "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/team/IMG_9368.jpg"}
+                    src={aboutData?.team_photo_url || supabaseMediaUrl("team/IMG_9368.jpg")}
                     alt={aboutData?.team_photo_caption || "Team Red Baron Group Photo"}
                     fill
                     sizes="(max-width: 1024px) 100vw, 40vw"
