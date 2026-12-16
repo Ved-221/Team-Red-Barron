@@ -1,5 +1,6 @@
 "use client";
 
+import { supabaseMediaUrl } from "@/lib/supabase/config";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
@@ -173,7 +174,7 @@ function TeamContent({ teamData }: { teamData: Record<string, any[]> }) {
                       >
                         <div className="relative w-28 sm:w-32 shrink-0 bg-black/50 overflow-hidden">
                           <img
-                            src={member.photo_url || "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/team_person.png"}
+                            src={member.photo_url || supabaseMediaUrl("team_person.png")}
                             alt={member.name}
                             className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                           />

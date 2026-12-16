@@ -1,5 +1,6 @@
 "use client";
 
+import { supabaseMediaUrl } from "@/lib/supabase/config";
 import React, { useState } from "react";
 import { motion } from "motion/react";
 import Image from "next/image";
@@ -61,7 +62,7 @@ export function SupportCTA() {
               <div className="absolute inset-0 z-0 pointer-events-none flex items-center justify-center opacity-[0.07] overflow-hidden">
                 <div className="relative w-[700px] h-[500px]">
                   <Image
-                    src="https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/buggyy.png"
+                    src={supabaseMediaUrl("buggyy.png")}
                     alt="Formula Student Vehicle Background Silhouette"
                     fill
                     unoptimized

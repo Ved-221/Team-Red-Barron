@@ -1,5 +1,6 @@
 "use client";
 
+import { getSupabaseConfig } from "@/lib/supabase/config";
 import React, { useState, Suspense } from "react";
 import { ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
@@ -21,8 +22,7 @@ function DropDownInner({ onSelectSeason }: StaggeredDropDownProps) {
     async function fetchYears() {
       const { createClient } = await import("@supabase/supabase-js");
       const supabase = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL || "https://your-project-ref.supabase.co",
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "your-publishable-key"
+        ...getSupabaseConfig()
       );
       const { data } = await supabase
         .from("team_years")

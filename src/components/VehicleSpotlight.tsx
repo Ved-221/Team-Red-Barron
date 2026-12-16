@@ -1,11 +1,12 @@
 "use client";
 
+import { supabaseMediaUrl } from "@/lib/supabase/config";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Gauge, Zap, Timer, CheckCircle2 } from "lucide-react";
 import { useInView } from "framer-motion";
 
-const VEHICLE_BACKGROUND_VIDEO = "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/assets/videos/trb_bg_optimized.mp4";
+const VEHICLE_BACKGROUND_VIDEO = supabaseMediaUrl("assets/videos/trb_bg_optimized.mp4");
 
 export function VehicleSpotlight({ vehicleData }: { vehicleData: any }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -81,7 +82,7 @@ export function VehicleSpotlight({ vehicleData }: { vehicleData: any }) {
               {/* Vehicle Card Image */}
               <div className="relative w-full h-full overflow-hidden">
                 <Image
-                  src={vehicleData.image_url || "https://your-project-ref.supabase.co/storage/v1/object/public/trb-media/assets/images/albatros-xiii.png"}
+                  src={vehicleData.image_url || supabaseMediaUrl("assets/images/albatros-xiii.png")}
                   alt={vehicleData.vehicle_name || "Flagship Offroad Vehicle"}
                   fill
                   sizes="(max-width: 1024px) 100vw, 50vw"
